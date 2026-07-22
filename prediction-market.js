@@ -9,6 +9,7 @@ const { getBalance } = require('./accounts');
 const { getWinnings } = require('./winnings');
 
 const app = express();
+app.use(express.static('public'));
 const PORT = 3000;
 
 const provider = new ethers.JsonRpcProvider(process.env.ARC_TESTNET_RPC_URL);
@@ -60,40 +61,22 @@ app.get('/', (req, res) => {
           button:hover { opacity: 0.9; }
           input { padding: 8px; margin: 5px; border-radius: 6px; border: 1px solid #475569; background: #334155; color: white; }
           .green { color: #4ade80; }
-          .yellow { color: #fbbf24; }
+          .connect-btn { background: #3b82f6; color: white; padding: 12px 24px; font-size: 16px; }
         </style>
       </head>
       <body>
         <h1>🔮 Arc Prediction Market</h1>
+        <button class="connect-btn" onclick="connectWalletUI()">🔗 Connect Wallet (MetaMask)</button>
+        <p id="walletAddress" style="margin-top:10px; color:#60a5fa; font-weight:bold;"></p>
+
+        <!-- My Account -->
+        <div class="panel">
+          <h3>👤 My Account</h3>
+          <input type="text" id="checkAddressInput" placeholder="Enter your address (0x...)" style="width:380px; margin-bottom:8px;">
+          <button onclick="checkBalance()">Check Balance</button>
+          <div id="balanceResult" style="margin-top:15px; padding:10px; background:#1e2937; border-radius:8px;"></div>
+        </div>
   `;
-
-   // === My Balance & Winnings Panel ===
-  // === My Account Panel ===
-  html += `
-    <div class="panel">
-      <h3>👤 My Account</h3>
-      <form action="/" method="GET" id="balanceForm" style="margin-bottom:15px;">
-        <input type="text" name="checkAddress" id="checkAddress" 
-               placeholder="Enter your address (0x...)" 
-               style="width:380px;" 
-               value="${req.query.checkAddress || ''}">
-        <button type="submit">Check Balance</button>
-      </form>
-  `;
-
-  const checkAddress = req.query.checkAddress;
-  if (checkAddress) {
-    const balance = getBalance(checkAddress);
-    const winnings = getWinnings(checkAddress);
-    html += `
-      <p><strong>Balance:</strong> <span class="green">${balance.toFixed(2)} USDC</span></p>
-      <p><strong>Available Winnings:</strong> <span class="green">${winnings.toFixed(2)} USDC</span></p>
-    `;
-  } else {
-    html += `<p style="color:#94a3b8;">Enter your address to view balance & winnings</p>`;
-  }
-
-  html += `</div>`;
 
   // Markets
   markets.forEach(market => {
@@ -117,20 +100,8 @@ app.get('/', (req, res) => {
         ${statusHTML}
         
         ${!market.resolved ? `
-        <form action="/bet" method="POST" style="display:inline;">
-          <input type="hidden" name="marketId" value="${market.id}">
-          <input type="hidden" name="side" value="yes">
-          <input type="text" name="userAddress" placeholder="Your Address (0x...)" style="width:260px;" required>
-          <input type="number" name="amount" placeholder="Amount" step="0.01" required>
-          <button type="submit" style="background:#22c55e;color:black;">Bet YES</button>
-        </form>
-        <form action="/bet" method="POST" style="display:inline;">
-          <input type="hidden" name="marketId" value="${market.id}">
-          <input type="hidden" name="side" value="no">
-          <input type="text" name="userAddress" placeholder="Your Address (0x...)" style="width:260px;" required>
-          <input type="number" name="amount" placeholder="Amount" step="0.01" required>
-          <button type="submit" style="background:#ef4444;color:white;">Bet NO</button>
-        </form>` : ''}
+        <button onclick="placeBet(${market.id}, 'yes')">Bet YES</button>
+        <button onclick="placeBet(${market.id}, 'no')">Bet NO</button>` : ''}
       </div>`;
   });
 
@@ -147,7 +118,7 @@ app.get('/', (req, res) => {
 
     <div class="panel">
       <h3>💸 Withdraw Winnings</h3>
-      <p><strong>Current Winnings:</strong> <span style="color:#4ade80; font-weight:bold;">${getWinnings(checkAddress || '').toFixed(2)} USDC</span></p>
+      <p><strong>Current Winnings:</strong> <span style="color:#4ade80; font-weight:bold;">${getWinnings('').toFixed(2)} USDC</span></p>
       <form action="/withdraw" method="POST" id="withdrawForm">
         <input type="text" name="userAddress" placeholder="Your Address (0x...)" style="width:300px;" required>
         <input type="number" name="amount" placeholder="Amount (leave empty for all)" step="0.01">
@@ -157,29 +128,8 @@ app.get('/', (req, res) => {
   `;
 
   html += `
-        <script>
-      // Clear Check Balance form + clean URL
-      const balanceForm = document.getElementById('balanceForm');
-      if (balanceForm) {
-        balanceForm.addEventListener('submit', function(e) {
-          // Let the form submit first, then clean
-          setTimeout(() => {
-            document.getElementById('checkAddress').value = '';
-            if (window.history.replaceState) {
-              window.history.replaceState({}, document.title, window.location.pathname);
-            }
-          }, 700);
-        });
-      }
-
-      // Clear Withdrawal form
-      const withdrawForm = document.getElementById('withdrawForm');
-      if (withdrawForm) {
-        withdrawForm.addEventListener('submit', function() {
-          setTimeout(() => this.reset(), 500);
-        });
-      }
-    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+    <script src="/script.js"></script>
   `;
 
   html += `</body></html>`;
